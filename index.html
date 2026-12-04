@@ -71,6 +71,22 @@
       font-weight: 600;
     }
 
+    /* 微信环境顶部常驻提醒条 */
+    .wechat-banner {
+      display: none;
+      background: #fff7ed;
+      color: #9a3412;
+      border-bottom: 1px solid #fed7aa;
+      padding: 9px 14px;
+      font-size: 12px;
+      line-height: 1.45;
+      text-align: center;
+      font-weight: 600;
+    }
+    .wechat-banner.visible {
+      display: block;
+    }
+
     .app-shell {
       max-width: 460px;
       margin: 0 auto;
@@ -526,6 +542,11 @@
     <div class="preview-pills" id="previewPills"></div>
   </div>
 
+  <!-- 微信内打开常驻提示条 -->
+  <div class="wechat-banner" id="wechatBanner">
+    当前在微信内，保存全部图片与跳转小红书会被拦截，请点右上角 <b>···</b> → <b>在浏览器中打开</b>
+  </div>
+
   <main class="app-shell">
     <!-- 顶部门店信息 -->
     <section class="hero-card">
@@ -679,9 +700,11 @@
       const fallbackModal = document.getElementById("fallbackModal");
       const retryHomeBtn = document.getElementById("retryHomeBtn");
       const closeFallbackBtn = document.getElementById("closeFallbackBtn");
+      const wechatBanner = document.getElementById("wechatBanner");
       const wechatMask = document.getElementById("wechatMask");
       const dismissWechatBtn = document.getElementById("dismissWechatBtn");
       const toastEl = document.getElementById("toast");
+      const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
 
       let toastTimer = null;
       function showToast(msg) {
@@ -732,8 +755,11 @@
       }
 
       // 微信环境检测
-      if (/MicroMessenger/i.test(navigator.userAgent)) {
+      if (isWeChat) {
         wechatMask.classList.add("open");
+        wechatBanner.classList.add("visible");
+        saveAllBtn.innerHTML = "<span>点此查看大图（微信内请长按图片保存）</span>";
+        openXhsBtn.innerHTML = "<span>复制文案 · 切浏览器打开小红书</span>";
       }
       dismissWechatBtn.addEventListener("click", () => {
         wechatMask.classList.remove("open");
@@ -843,6 +869,13 @@
           return;
         }
 
+        if (isWeChat) {
+          lightboxImg.src = images[0];
+          lightbox.classList.add("open");
+          showToast("微信限制批量下载，请长按图片逐张保存，或在浏览器打开");
+          return;
+        }
+
         const origHtml = saveAllBtn.innerHTML;
         saveAllBtn.innerHTML = "<span>正在打包图片...</span>";
 
@@ -904,6 +937,12 @@
       openXhsBtn.addEventListener("click", () => {
         // 点击去发布时顺手再复制一次正文，确保剪贴板里一定有内容
         copyText(noteBodyInput.value).then((ok) => {
+          if (isWeChat) {
+            if (ok) markBodyCopied();
+            showToast(ok ? "文案已复制！请在右上角选择浏览器打开" : "请在右上角选择在浏览器中打开");
+            wechatMask.classList.add("open");
+            return;
+          }
           if (ok) {
             markBodyCopied();
             showToast("文案已复制，正在跳转小红书...");
